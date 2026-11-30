@@ -1,19 +1,19 @@
 # Banner do TrueCompass
 
-O banner é o da **Mostra de Trabalhos A3 — Expo São Judas 2026/2**, e está em
-[`v2/`](v2/):
+Banner apresentado na **Mostra de Trabalhos A3 — Expo São Judas 2026/2**.
 
 | | |
 |---|---|
-| Arquivo para impressão | [`v2/banner_truecompass_v2.pdf`](v2/banner_truecompass_v2.pdf) — **90 × 120 cm**, retrato |
-| Prévia | [`v2/previa.png`](v2/previa.png) |
-| Como foi feito | [`v2/README.md`](v2/README.md) |
+| Arquivo para impressão | [`banner_truecompass.pdf`](banner_truecompass.pdf) — **90 × 120 cm**, retrato, vetorial |
+| Prévia | [`previa_banner.png`](previa_banner.png) |
+| Como foi feito | [`v2/`](v2/) — gerador em HTML, capturas, logotipo e a medição dos algoritmos |
+| Acabamento | lona ou papel fosco, canaleta plástica e cordão |
 
 ## O PDF está à frente do gerador
 
-O PDF aqui é a **versão apresentada** (a 6ª), exportada pelo squad. O
-`v2/gerar.py` deste repositório ainda produz a versão anterior: rodá-lo hoje
-sobrescreve o PDF com um banner desatualizado.
+O PDF é a **versão apresentada** (a 6ª), exportada pelo squad. O `v2/gerar.py`
+deste repositório ainda produz a versão anterior: rodá-lo hoje sobrescreve o
+banner com um desatualizado.
 
 O que mudou da versão do gerador para a apresentada:
 
@@ -31,7 +31,6 @@ perdem.
 
 ## O que saiu daqui
 
-A versão anterior do banner era gerada por um script em ReportLab
-(`gerar_banner.py`), com as fontes Montserrat e capturas próprias. Foi
-substituída pelo banner do squad; o script, as fontes e as capturas saíram do
-repositório e ficam no histórico, no commit anterior a este.
+Houve antes um banner gerado por um script em ReportLab (`gerar_banner.py`),
+com as fontes Montserrat e capturas próprias. Foi substituído por este; o
+script, as fontes e as capturas ficam no histórico, no commit `2e3ae9f`.

@@ -6,8 +6,8 @@ Resende. Pouco texto, em tópicos, e metade do espaço em recursos visuais
 
 | | |
 |---|---|
-| Arquivo para impressão | `banner_truecompass_v2.pdf` — **90 cm × 120 cm**, retrato, vetorial, fontes embutidas |
-| Prévia | `previa.png` |
+| Arquivo para impressão | [`../banner_truecompass.pdf`](../banner_truecompass.pdf) — **90 cm × 120 cm**, retrato, vetorial, fontes embutidas |
+| Prévia | [`../previa_banner.png`](../previa_banner.png) |
 | Gerador | `gerar.py` (HTML) + `renderizar.js` (PDF via Playwright) |
 | Acabamento (guia) | lona ou papel fosco, canaleta plástica e cordão |
 
@@ -28,7 +28,7 @@ Resende. Pouco texto, em tópicos, e metade do espaço em recursos visuais
 ```bash
 python3 -m pip install qrcode
 python3 docs/banner/v2/gerar.py
-node docs/banner/v2/renderizar.js docs/banner/v2/banner.html docs/banner/v2/banner_truecompass_v2.pdf
+node docs/banner/v2/renderizar.js docs/banner/v2/banner.html docs/banner/banner_truecompass.pdf
 ```
 
 O `renderizar.js` imprime onde termina cada coluna e onde começa o rodapé (em
