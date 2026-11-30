@@ -8,6 +8,7 @@ ficaria parada. Com `def`, o FastAPI os executa num threadpool.
 """
 
 import secrets
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func
@@ -17,7 +18,8 @@ from api.deps import (config, obter_alt, obter_conexoes, obter_geometria, obter_
                       obter_indice_nos, obter_nos_semaforizados, obter_registro, usuario_atual)
 from api.esquemas import (AvaliacaoEntrada, CorridaEntrada, CorridaSaida, HistoricoItem,
                           MensagemEntrada, MensagemSaida, ParadaSaida, RotaSaida)
-from api.eventos import comitar_e_publicar, mensagem_chat
+from api.eventos import (comitar_e_publicar, mensagem_chat, mensagem_digitando,
+                         mensagem_lidas)
 from dominio import estados as E
 from dominio.servicos import avaliacao as avaliacoes
 from dominio.servicos import corrida as servico
@@ -404,6 +406,47 @@ def enviar_mensagem(corrida_id: int, dados: MensagemEntrada,
     saida = MensagemSaida.model_validate(mensagem, from_attributes=True)
     conexoes.publicar(corrida.id, mensagem_chat(corrida.id, saida.model_dump(mode="json")))
     return saida
+
+
+@rotas.post("/{corrida_id}/digitando", status_code=status.HTTP_204_NO_CONTENT)
+def avisar_digitando(corrida_id: int, usuario: Usuario = Depends(usuario_atual),
+                     sessao: Session = Depends(obter_sessao),
+                     conexoes=Depends(obter_conexoes)):
+    """Avisa o outro lado que esta sendo escrita uma mensagem.
+
+    Nada e gravado: o evento so atravessa o WebSocket. Quem recebe apaga o
+    indicador sozinho depois de alguns segundos, entao uma conexao que cai no
+    meio da digitacao nao deixa "digitando..." preso na tela.
+    """
+    corrida = _carregar(sessao, corrida_id, usuario)
+    if corrida.estado not in ESTADOS_COM_CHAT:
+        return
+    conexoes.publicar(corrida.id, mensagem_digitando(corrida.id, usuario.id))
+
+
+@rotas.post("/{corrida_id}/mensagens/lidas", status_code=status.HTTP_204_NO_CONTENT)
+def marcar_lidas(corrida_id: int, usuario: Usuario = Depends(usuario_atual),
+                 sessao: Session = Depends(obter_sessao),
+                 conexoes=Depends(obter_conexoes)):
+    """Marca como lidas as mensagens que o OUTRO lado mandou.
+
+    So as do outro: marcar as proprias nao significaria nada. Publica o maior
+    id lido para que o remetente mostre o "visto" sem recarregar a conversa.
+    """
+    corrida = _carregar(sessao, corrida_id, usuario)
+    pendentes = (sessao.query(Mensagem)
+                 .filter(Mensagem.corrida_id == corrida.id,
+                         Mensagem.autor_id != usuario.id,
+                         Mensagem.lida_em.is_(None))
+                 .all())
+    if not pendentes:
+        return
+    instante = datetime.now(timezone.utc)
+    for mensagem in pendentes:
+        mensagem.lida_em = instante
+    sessao.commit()
+    conexoes.publicar(corrida.id,
+                      mensagem_lidas(corrida.id, usuario.id, max(m.id for m in pendentes)))
 
 
 # ------------------------------------------------------------ compartilhar

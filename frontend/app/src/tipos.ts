@@ -147,7 +147,11 @@ export interface Rota { segundos: number; metros: number; pontos: LatLon[]; sema
 
 export interface Parada extends Ponto { texto: string | null }
 
-export interface Mensagem { id: number; autor_id: number; texto: string; criada_em: string | null }
+export interface Mensagem {
+  id: number; autor_id: number; texto: string; criada_em: string | null
+  /** Quando o outro lado leu. Nulo = entregue, ainda não lida. */
+  lida_em: string | null
+}
 
 /** /publico/acompanhar/{token}: o mínimo, para quem recebeu o link. */
 export interface Acompanhamento {
@@ -228,5 +232,7 @@ export type EventoAoVivo =
   | { evento: 'estado'; corrida_id: number; estado: EstadoCorrida }
   | { evento: 'posicao'; corrida_id: number; motorista_id: number; lat: number; lon: number }
   | { evento: 'mensagem'; corrida_id: number; mensagem: Mensagem }
+  | { evento: 'digitando'; corrida_id: number; autor_id: number }
+  | { evento: 'lidas'; corrida_id: number; por_id: number; ate_id: number }
 
 export type Tema = 'escuro' | 'claro'

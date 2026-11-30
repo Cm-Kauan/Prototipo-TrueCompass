@@ -186,6 +186,10 @@ class Mensagem(Base):
     autor_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     texto: Mapped[str] = mapped_column(String(500))
     criada_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
+    # Quando o OUTRO lado leu. Nulo = ainda nao lida. Precisa aceitar NULL:
+    # a migracao aditiva do boot acrescenta a coluna em tabelas que ja tem
+    # linhas, e um NOT NULL sem default faria o ALTER falhar.
+    lida_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
 
 
 class Oferta(Base):

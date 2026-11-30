@@ -233,6 +233,7 @@ class MensagemSaida(BaseModel):
     autor_id: int
     texto: str
     criada_em: datetime | None = None
+    lida_em: datetime | None = None
 
 
 # ------------------------------------------------- acompanhamento publico

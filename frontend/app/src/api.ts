@@ -167,6 +167,11 @@ export const api = {
   mensagens: (token: string, id: number) => pedir<Mensagem[]>(`/corridas/${id}/mensagens`, { token }),
   enviarMensagem: (token: string, id: number, texto: string) =>
     pedir<Mensagem>(`/corridas/${id}/mensagens`, { metodo: 'POST', token, corpo: { texto } }),
+  // Aviso efêmero: se falhar, o chat continua funcionando sem o indicador.
+  avisarDigitando: (token: string, id: number) =>
+    pedir<null>(`/corridas/${id}/digitando`, { metodo: 'POST', token }),
+  marcarLidas: (token: string, id: number) =>
+    pedir<null>(`/corridas/${id}/mensagens/lidas`, { metodo: 'POST', token }),
   compartilhar: (token: string, id: number) => pedir<Corrida>(`/corridas/${id}/compartilhar`, { metodo: 'POST', token }),
   // Público: sem token. É o link que o passageiro manda para a família.
   acompanhar: (codigo: string) => pedir<Acompanhamento>(`/publico/acompanhar/${encodeURIComponent(codigo)}`),

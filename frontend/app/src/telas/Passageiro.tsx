@@ -8,7 +8,7 @@ import {
 } from '../lib/util'
 import { Mapa, type ApiMapa, type Onda } from '../mapa/Mapa'
 import type {
-  Corrida, EstadoCorrida, Estimativa, FormaPagamento, IdCategoria, LatLon, LocalSalvo, Lugar, Malha, OpcaoViagem, Perfil, Ponto,
+  Corrida, EstadoCorrida, Estimativa, FormaPagamento, IdCategoria, LatLon, LocalSalvo, Lugar, Malha, Mensagem, OpcaoViagem, Perfil, Ponto,
   Rota, Semaforo, Sessao, Tema, TipoLocal,
 } from '../tipos'
 import { Bussola } from '../ui/Bussola'
@@ -18,7 +18,7 @@ import { Botao, BotaoRedondo, Confete, Esqueleto, Odometro, Reticencias, TextoRe
 import { AvaliarCorrida } from '../ui/Estrelas'
 import { CarroCategoria } from '../ui/CarroCategoria'
 import { BarraPrazo, usePrazo } from '../ui/Prazo'
-import { TelaChat } from './Chat'
+import { AvisoDeMensagem, TelaChat } from './Chat'
 import { Busca, guardarRecente, lerRecentes, type Campo } from './Busca'
 import { NOME_CATEGORIA, PAGAMENTOS, TelaHistorico } from './Historico'
 import { ICONE_LOCAL, TelaPerfil } from './Perfil'
@@ -85,6 +85,8 @@ export function Passageiro({ sessao, malha, tema, alternarTema, sair }: Props) {
   const [paradas, definirParadas] = useState<Lugar[]>(salvo?.paradas ?? [])
   const [definindoParada, definirDefinindoParada] = useState(false)
   const [naoLidas, definirNaoLidas] = useState(0)
+  // Mensagem que está aparecendo sobre o mapa agora.
+  const [aviso, definirAviso] = useState<Mensagem | null>(null)
   const [avisoLink, definirAvisoLink] = useState<string | null>(null)
   const [locais, definirLocais] = useState<LocalSalvo[]>([])
   const [definindoLocal, definirDefinindoLocal] = useState<TipoLocal | null>(null)
@@ -105,12 +107,16 @@ export function Passageiro({ sessao, malha, tema, alternarTema, sair }: Props) {
 
   const aoVivo = useCorridaAoVivo(corrida?.id ?? null, token)
 
-  // Mensagem nova do motorista com o chat fechado: conta como não lida.
+  // Mensagem nova do motorista com o chat fechado: conta como não lida E
+  // aparece sobre o mapa. Só o contador não bastava — quem está olhando o
+  // mapa não via a mensagem chegar.
   useEffect(() => {
     const m = aoVivo.mensagem
     if (!m || m.autor_id === sessao.usuario_id) return
-    if (painel !== 'chat') { definirNaoLidas((n) => n + 1); vibrar([20, 40, 20]) }
+    if (painel !== 'chat') { definirNaoLidas((n) => n + 1); definirAviso(m); vibrar([20, 40, 20]) }
   }, [aoVivo.mensagem?.id])
+  // Corrida nova, conversa nova.
+  useEffect(() => { definirNaoLidas(0); definirAviso(null) }, [corrida?.id])
 
   async function compartilharViagem() {
     if (!corrida) return
@@ -435,7 +441,7 @@ export function Passageiro({ sessao, malha, tema, alternarTema, sair }: Props) {
         {fase === 'corrida' && corrida && (
           <EmCorrida corrida={corrida} estado={estado} destino={destino} rotaMotorista={rotaMotorista} categoria={categoria}
                      conectado={aoVivo.conectado} ocupado={ocupado} erro={erro} agir={agir}
-                     naoLidas={naoLidas} abrirChat={() => { definirNaoLidas(0); definirPainel('chat') }}
+                     naoLidas={naoLidas} abrirChat={() => { definirNaoLidas(0); definirAviso(null); definirPainel('chat') }}
                      compartilhar={compartilharViagem} avisoLink={avisoLink} />
         )}
         {fase === 'fim' && corrida && (
@@ -489,7 +495,17 @@ export function Passageiro({ sessao, malha, tema, alternarTema, sair }: Props) {
         {painel === 'chat' && corrida && (
           <TelaChat key="chat" token={token} corridaId={corrida.id} euId={sessao.usuario_id} papel="passageiro"
                     outroNome={corrida.motorista_nome?.split(' ')[0] ?? 'Motorista'} novaMensagem={aoVivo.mensagem}
+                    digitandoPor={aoVivo.digitandoPor} lidasAte={aoVivo.lidasAte}
                     aberto aoFechar={() => definirPainel(null)} />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {aviso && painel !== 'chat' && (
+          <AvisoDeMensagem key={aviso.id} mensagem={aviso}
+                           de={corrida?.motorista_nome?.split(' ')[0] ?? 'Motorista'}
+                           aoAbrir={() => { definirAviso(null); definirNaoLidas(0); definirPainel('chat') }}
+                           aoFechar={() => definirAviso(null)} />
         )}
       </AnimatePresence>
 

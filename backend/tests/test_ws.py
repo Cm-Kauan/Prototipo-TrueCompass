@@ -202,6 +202,48 @@ def test_mensagem_do_chat_chega_ao_outro_lado():
     assert evento["mensagem"]["id"] == r.json()["id"]
 
 
+def test_digitando_chega_ao_outro_lado_e_nao_e_gravado():
+    """O aviso de digitacao atravessa o socket sem virar mensagem no banco."""
+    passageiro, motorista, cid = corrida_pronta()
+    with abrir(cid, passageiro) as ws:
+        ws.receive_json()
+        r = cliente.post(f"/corridas/{cid}/digitando", headers=cabecalho(motorista))
+        assert r.status_code == 204, r.text
+        evento = ws.receive_json()
+    assert evento["evento"] == "digitando"
+    assert evento["autor_id"] > 0
+    # Nada foi gravado: a conversa continua vazia.
+    assert cliente.get(f"/corridas/{cid}/mensagens", headers=cabecalho(passageiro)).json() == []
+
+
+def test_recibo_de_leitura_marca_so_as_do_outro_e_avisa_quem_mandou():
+    passageiro, motorista, cid = corrida_pronta()
+    enviada = cliente.post(f"/corridas/{cid}/mensagens", json={"texto": "Estou na portaria"},
+                           headers=cabecalho(passageiro)).json()
+    minha_do_motorista = cliente.post(f"/corridas/{cid}/mensagens", json={"texto": "Chegando"},
+                                      headers=cabecalho(motorista)).json()
+    assert enviada["lida_em"] is None
+
+    with abrir(cid, passageiro) as ws:
+        ws.receive_json()
+        r = cliente.post(f"/corridas/{cid}/mensagens/lidas", headers=cabecalho(motorista))
+        assert r.status_code == 204, r.text
+        evento = ws.receive_json()
+    assert evento["evento"] == "lidas"
+    assert evento["ate_id"] == enviada["id"]
+
+    lista = {m["id"]: m for m in
+             cliente.get(f"/corridas/{cid}/mensagens", headers=cabecalho(passageiro)).json()}
+    # So a do passageiro foi lida PELO motorista; a dele continua nao lida.
+    assert lista[enviada["id"]]["lida_em"] is not None
+    assert lista[minha_do_motorista["id"]]["lida_em"] is None
+
+    # Idempotente: sem pendencia, nao publica nada (e por isso nao ha evento
+    # para receber -- o teste seguinte no mesmo socket ficaria preso).
+    assert cliente.post(f"/corridas/{cid}/mensagens/lidas",
+                        headers=cabecalho(motorista)).status_code == 204
+
+
 def test_laco_do_servidor_passa_adiante_a_oferta_sem_resposta():
     """O vigia do lifespan (a cada 2 s) expira a oferta de 2 s sozinho."""
     import time

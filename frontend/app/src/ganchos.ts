@@ -100,10 +100,14 @@ export function useBuscaLugares(token: string, texto: string, perto: Ponto | nul
 
 // ===================================================== corrida ao vivo
 
+/** Quanto tempo o "digitando…" fica na tela sem um novo aviso. */
+const ESPERA_DIGITANDO_MS = 4500
+
 /**
- * Acompanha uma corrida pelo WebSocket: transições do DAG ("estado") e GPS do
- * motorista ("posicao"). Reconecta sozinho se a conexão cair — no celular,
- * trocar de rede ou bloquear a tela derruba o socket.
+ * Acompanha uma corrida pelo WebSocket: transições do DAG ("estado"), GPS do
+ * motorista ("posicao"), mensagens do chat, quem está digitando e até onde o
+ * outro lado leu. Reconecta sozinho se a conexão cair — no celular, trocar de
+ * rede ou bloquear a tela derruba o socket.
  */
 export function useCorridaAoVivo(corridaId: number | null, token: string) {
   const [estado, definirEstado] = useState<EstadoCorrida | null>(null)
@@ -113,11 +117,21 @@ export function useCorridaAoVivo(corridaId: number | null, token: string) {
   // Última mensagem do chat que chegou pelo socket (o chat e o contador de
   // não lidas reagem a ela).
   const [mensagem, definirMensagem] = useState<Mensagem | null>(null)
+  // Quem está escrevendo agora, e até que id o outro lado já leu.
+  const [digitandoPor, definirDigitandoPor] = useState<number | null>(null)
+  const [lidasAte, definirLidasAte] = useState(0)
+  const fimDigitacao = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // O `onmessage` é criado uma vez por conexão: sem o ref ele leria o
+  // `digitandoPor` do primeiro render para sempre.
+  const digitandoRef = useRef<number | null>(null)
+  digitandoRef.current = digitandoPor
 
   useEffect(() => {
     definirEstado(null)
     definirPosicao(null)
     definirMensagem(null)
+    definirDigitandoPor(null)
+    definirLidasAte(0)
     if (!corridaId || !token) return
     let vivo = true
     let socket: WebSocket | null = null
@@ -139,7 +153,20 @@ export function useCorridaAoVivo(corridaId: number | null, token: string) {
         try { dados = JSON.parse(evento.data) } catch { return }
         if (dados.evento === 'estado') { definirEstado(dados.estado); definirVersao((v) => v + 1) }
         if (dados.evento === 'posicao') definirPosicao({ lat: dados.lat, lon: dados.lon })
-        if (dados.evento === 'mensagem') definirMensagem(dados.mensagem)
+        if (dados.evento === 'mensagem') {
+          definirMensagem(dados.mensagem)
+          // Chegou mensagem de quem estava escrevendo: o indicador cumpriu
+          // seu papel e sai na hora, sem esperar o tempo acabar.
+          if (dados.mensagem.autor_id === digitandoRef.current) definirDigitandoPor(null)
+        }
+        if (dados.evento === 'digitando') {
+          // O indicador se apaga sozinho. O backend não manda "parou de
+          // digitar": se mandasse, uma conexão caída deixaria o aviso preso.
+          definirDigitandoPor(dados.autor_id)
+          clearTimeout(fimDigitacao.current)
+          fimDigitacao.current = setTimeout(() => definirDigitandoPor(null), ESPERA_DIGITANDO_MS)
+        }
+        if (dados.evento === 'lidas') definirLidasAte((ate) => Math.max(ate, dados.ate_id))
       }
     }
     abrir()
@@ -154,11 +181,12 @@ export function useCorridaAoVivo(corridaId: number | null, token: string) {
       vivo = false
       clearInterval(batida)
       clearTimeout(religar)
+      clearTimeout(fimDigitacao.current)
       socket?.close()
     }
   }, [corridaId, token])
 
-  return { estado, versao, posicaoMotorista, conectado, mensagem }
+  return { estado, versao, posicaoMotorista, conectado, mensagem, digitandoPor, lidasAte }
 }
 
 // ============================================================ layout

@@ -4,14 +4,14 @@ import { api, type AcaoCorrida } from '../api'
 import { useCorridaAoVivo, useLocalizacao } from '../ganchos'
 import { dentroDaCaixa, paraPonto, reais, rumoVerdadeiro, textoDuracao, vibrar } from '../lib/util'
 import { Mapa, type ApiMapa } from '../mapa/Mapa'
-import type { Corrida, EstadoCorrida, LatLon, Lugar, Malha, Perfil, Ponto, ResumoMotorista, Rota, Semaforo, Sessao, Tema } from '../tipos'
+import type { Corrida, EstadoCorrida, LatLon, Lugar, Malha, Mensagem, Perfil, Ponto, ResumoMotorista, Rota, Semaforo, Sessao, Tema } from '../tipos'
 import { Aviso, Folha, type Margens } from '../ui/Folha'
 import { Icone } from '../ui/Icone'
 import { Botao, BotaoRedondo, Confete, Odometro, TextoRevelado } from '../ui/Movimento'
 import { AvaliarCorrida, NotaMedia } from '../ui/Estrelas'
 import { Busca } from './Busca'
 import { BarraPrazo, usePrazo } from '../ui/Prazo'
-import { TelaChat } from './Chat'
+import { AvisoDeMensagem, TelaChat } from './Chat'
 import { TelaHistorico } from './Historico'
 import { TelaPerfil } from './Perfil'
 import {
@@ -62,6 +62,8 @@ export function Motorista({ sessao, malha, tema, alternarTema, sair }: Props) {
   const [resumo, definirResumo] = useState<ResumoMotorista | null>(null)
   const [painel, definirPainel] = useState<'perfil' | 'historico' | 'chat' | null>(null)
   const [naoLidas, definirNaoLidas] = useState(0)
+  // Mensagem que está aparecendo sobre o mapa agora.
+  const [aviso, definirAviso] = useState<Mensagem | null>(null)
   const [perfil, definirPerfil] = useState<Perfil | null>(null)
   const [confete, definirConfete] = useState<{ x: number; y: number } | null>(null)
   const cronometro = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
@@ -72,13 +74,15 @@ export function Motorista({ sessao, malha, tema, alternarTema, sair }: Props) {
   const aoVivo = useCorridaAoVivo(corridaId, token)
   useEffect(() => { api.perfil(token).then(definirPerfil).catch(() => {}) }, [token])
 
-  // Mensagem nova do passageiro com o chat fechado: conta como não lida.
+  // Mensagem nova do passageiro com o chat fechado: conta como não lida E
+  // aparece sobre o mapa. Dirigindo, ninguém vai procurar um contador dentro
+  // da folha para descobrir que o passageiro escreveu.
   useEffect(() => {
     const m = aoVivo.mensagem
     if (!m || m.autor_id === sessao.usuario_id) return
-    if (painel !== 'chat') { definirNaoLidas((n) => n + 1); vibrar([20, 40, 20]) }
+    if (painel !== 'chat') { definirNaoLidas((n) => n + 1); definirAviso(m); vibrar([20, 40, 20]) }
   }, [aoVivo.mensagem?.id])
-  useEffect(() => { definirNaoLidas(0) }, [corridaId])
+  useEffect(() => { definirNaoLidas(0); definirAviso(null) }, [corridaId])
   const estado: EstadoCorrida | null = aoVivo.estado ?? corrida?.estado ?? null
   const encerrada = estado != null && FINAIS.includes(estado)
   const emOferta = Boolean(corrida && estado === 'alocacao' && corrida.aguardando_aceite)
@@ -351,7 +355,7 @@ export function Motorista({ sessao, malha, tema, alternarTema, sair }: Props) {
         )}
         {fase === 'corrida' && corrida && (
           <CorridaMotorista corrida={corrida} estado={estado} enderecos={enderecos} trajeto={trajeto}
-                            naoLidas={naoLidas} abrirChat={() => { definirNaoLidas(0); definirPainel('chat') }}
+                            naoLidas={naoLidas} abrirChat={() => { definirNaoLidas(0); definirAviso(null); definirPainel('chat') }}
                             conectado={aoVivo.conectado} simulacao={simulacao}
                             iniciarSimulacao={iniciarSimulacao} pararSimulacao={pararSimulacao}
                             agir={agir} ocupado={ocupado} erro={erro} />
@@ -416,7 +420,17 @@ export function Motorista({ sessao, malha, tema, alternarTema, sair }: Props) {
         {painel === 'chat' && corrida && corridaId && (
           <TelaChat key="chat" token={token} corridaId={corridaId} euId={sessao.usuario_id} papel="motorista"
                     outroNome={corrida.passageiro_nome?.split(' ')[0] ?? 'Passageiro'} novaMensagem={aoVivo.mensagem}
+                    digitandoPor={aoVivo.digitandoPor} lidasAte={aoVivo.lidasAte}
                     aberto aoFechar={() => definirPainel(null)} />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {aviso && painel !== 'chat' && (
+          <AvisoDeMensagem key={aviso.id} mensagem={aviso}
+                           de={corrida?.passageiro_nome?.split(' ')[0] ?? 'Passageiro'}
+                           aoAbrir={() => { definirAviso(null); definirNaoLidas(0); definirPainel('chat') }}
+                           aoFechar={() => definirAviso(null)} />
         )}
       </AnimatePresence>
 

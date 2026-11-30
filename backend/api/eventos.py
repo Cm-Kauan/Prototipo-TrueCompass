@@ -47,6 +47,23 @@ def mensagem_chat(corrida_id, mensagem):
     return {"evento": "mensagem", "corrida_id": corrida_id, "mensagem": mensagem, "em": _agora()}
 
 
+def mensagem_digitando(corrida_id, autor_id):
+    """Aviso de que alguem esta escrevendo. NAO e persistido de proposito.
+
+    Digitacao e estado efemero: se a conexao cair, o indicador tem de sumir
+    sozinho. Guardar isso no banco criaria um "digitando..." eterno para quem
+    fechou o app no meio da frase.
+    """
+    return {"evento": "digitando", "corrida_id": corrida_id, "autor_id": autor_id,
+            "em": _agora()}
+
+
+def mensagem_lidas(corrida_id, por_id, ate_id):
+    """`por_id` leu tudo que o outro mandou ate `ate_id` (inclusive)."""
+    return {"evento": "lidas", "corrida_id": corrida_id, "por_id": por_id,
+            "ate_id": ate_id, "em": _agora()}
+
+
 def comitar_e_publicar(sessao, conexoes, corrida):
     """Confirma a transacao e so entao avisa quem acompanha.
 
